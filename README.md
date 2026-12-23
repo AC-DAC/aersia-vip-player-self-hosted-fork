@@ -87,7 +87,7 @@ The live instance is privately hosted. The site is intentionally undiscoverable 
 
 **Note on Cloudflare Access:** Zero Trust access control (email PIN gate) was evaluated but not implemented. Cloudflare Access would block requests before the browser can authenticate, incompatible with how the player fetches roster files. Deprioritised in favour of obscurity-based privacy controls.
 
-**Note on PWA:** A PWA manifest and service worker were implemented and tested. Background audio playback on locked screens proved unreliable across Android (including GrapheneOS) and iOS due to OS-level power management killing the browser process. Since a broken PWA is worse than no PWA, it was removed. A companion native app is planned as the correct solution for background playback and lock screen controls.
+**Note on PWA:** A PWA manifest and service worker were implemented and tested. Background audio playback on locked screens proved unreliable across Android (including GrapheneOS) and iOS due to OS-level power management killing the browser process. Since a broken PWA is worse than no PWA, it was removed. A native companion app, [Aersia VIPVGM Player — Android](https://github.com/AC-DAC/aersia-vip-player-android), covers background playback and lock screen controls instead.
 
 ---
 
