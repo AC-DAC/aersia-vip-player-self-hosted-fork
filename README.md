@@ -119,7 +119,7 @@ Nginx config at `/etc/nginx/sites-available/aersia` — HTTP redirects to HTTPS,
 
 **Roster refresh:** `update-aersia-roster.sh` runs weekly via cron and re-fetches the three JSON files to `/var/www/aersia/roster/`. If the fetch fails, the last known good copy continues to be served.
 
-**Source playlist:** VIP contains arranged/remixed versions of tracks. Source contains the original unremixed versions of the same tracks. Both playlists contain the same 2323 tracks. Source tracks attempt `mu/source/` first and fall back to `mu/` automatically — no tracks are skipped due to CDN path inconsistency.
+**Source playlist:** VIP contains arranged/remixed versions of tracks. Source contains the original unremixed versions of the same tracks. It lists only the VIP tracks that have one (683 of 2,721 in December 2026). Source tracks attempt `mu/source/` first and fall back to `mu/` automatically — no tracks are skipped due to CDN path inconsistency.
 
 **Omni playlist:** Client-side merge of VIP, Mellow, and Exiled. Three roster files are fetched in parallel via `$.when.apply`, each parsed with its own config, concatenated, then sorted A-Z by game + title before the track list is rendered.
 
