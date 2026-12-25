@@ -14,7 +14,7 @@ Live instance: privately hosted.
 |---------|----------|-----------|
 | Playback mode | Shuffle only | Shuffle + Sequential toggle |
 | Previous button | Goes to previous track | Shuffle: restarts current track. Sequential: goes to previous track |
-| Session persistence | Volume + playlist | + Shuffle mode, per-playlist last track and position |
+| Session persistence | Volume + playlist | + Shuffle mode, per-playlist last track |
 | Hosting | GitHub Pages | Self-hosted on Raspberry Pi 4B via Nginx |
 | Playlist format | XML (aersia.net CDN) | JSON (vipvgm.net) + local proxy on Pi |
 | Playlists | VIP, Mellow, Source, Exiled, WAP | VIP, Source, Mellow, Exiled, Omni, WAP |
@@ -42,9 +42,9 @@ Browser → Cloudflare (TLS proxy) → Cloudflare Tunnel → Nginx on Pi → ind
 
 - **Sequential mode** — play tracks in playlist order rather than random. Toggle via the shuffle button in the control bar (`fa-random` = shuffle, `fa-list-ol` = sequential). Pressing Next always advances from the currently playing track, regardless of whether it was reached via the next button or by clicking directly.
 - **Previous button behaviour** — in shuffle mode, Previous restarts the current track from the beginning. In sequential mode, Previous navigates to the prior track in the playlist.
-- **Persistent state** — shuffle preference and last played track/position are stored per-playlist. Switching playlists restores your position in each independently.
+- **Persistent state** — the shuffle setting and each playlist's last played track are stored. Switching playlists goes back to the last track in each, from its start.
 - **Source fallback** — Source playlist tracks attempt to stream from `mu/source/` first. On failure, the player automatically retries from `mu/` before skipping to the next track.
-- **Omni playlist** — merges VIP, Mellow, and Exiled into a single A-Z sorted playlist. Fetches all three rosters in parallel and concatenates results before rendering the track list.
+- **Omni playlist** — merges VIP, Mellow, Exiled and WAP into a single A-Z sorted playlist. Fetches all four rosters in parallel; one that fails to load is left out instead of breaking the rest.
 - **Privacy** — `robots.txt` + `noindex` meta tag. No inbound links. Not discoverable via search engines.
 - **Live playlist** — roster JSON files served from a local Pi proxy (`/roster/`), refreshed weekly via cron from `vipvgm.net`. WAP still uses XML from the original Aersia CDN. No local music storage required.
 
@@ -58,6 +58,7 @@ State is stored in `localStorage` with the following keys:
 |-----|------|---------|
 | `playlist` | string | Active playlist name (VIP, Mellow, etc.) |
 | `shuffle` | boolean string | Playback mode |
+| `volume` | number | Volume level |
 | `last_track_<playlist>` | string | Track ID string per playlist — restores UI highlight and scroll position |
 | `last_track_idx_<playlist>` | integer | Track array index per playlist |
 
@@ -112,7 +113,7 @@ Nginx config at `/etc/nginx/sites-available/aersia` — HTTP redirects to HTTPS,
 | Source | JSON | ✅ Active — `vipvgm.net/roster.min.json`, filtered to `s_file` tracks with `mu/source/` → `mu/` fallback |
 | Mellow | JSON | ✅ Active — `vipvgm.net/roster-mellow.min.json` (local proxy) |
 | Exiled | JSON | ✅ Active — `vipvgm.net/roster-exiled.min.json` (local proxy) |
-| Omni | JSON | ✅ Active — VIP + Mellow + Exiled merged and sorted A-Z |
+| Omni | JSON + XML | ✅ Active — VIP + Mellow + Exiled + WAP merged and sorted A-Z |
 | WAP | XML | ✅ Active — `wap.aersia.net/roster.xml` |
 
 **Why a local proxy?** `vipvgm.net` does not include `Access-Control-Allow-Origin` headers on its JSON roster files, blocking cross-origin requests from the browser. Audio files are served with permissive CORS headers and stream directly from `vipvgm.net/mu/`. The local proxy only applies to the small roster metadata files, not the audio itself.
@@ -121,7 +122,7 @@ Nginx config at `/etc/nginx/sites-available/aersia` — HTTP redirects to HTTPS,
 
 **Source playlist:** VIP contains arranged/remixed versions of tracks. Source contains the original unremixed versions of the same tracks. It lists only the VIP tracks that have one (683 of 2,721 in December 2026). Source tracks attempt `mu/source/` first and fall back to `mu/` automatically — no tracks are skipped due to CDN path inconsistency.
 
-**Omni playlist:** Client-side merge of VIP, Mellow, and Exiled. Three roster files are fetched in parallel via `$.when.apply`, each parsed with its own config, concatenated, then sorted A-Z by game + title before the track list is rendered.
+**Omni playlist:** Client-side merge of VIP, Mellow, Exiled and WAP. Four roster files are fetched in parallel via `$.when.apply`, each parsed with its own config, concatenated, then sorted A-Z by game + title before the track list is rendered.
 
 ---
 
