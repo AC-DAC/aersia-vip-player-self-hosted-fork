@@ -4,9 +4,9 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0"/>
 <title>Vidya Intarweb Playlist - HTML5 Player</title>
-<link href="//maxcdn.bootstrapcdn.com/font-awesome/4.2.0/css/font-awesome.min.css" rel="stylesheet">
-<script src="//code.jquery.com/jquery-1.11.0.min.js"></script>
-<script src="//code.jquery.com/ui/1.11.2/jquery-ui.min.js"></script>
+<link href="/vendor/font-awesome/font-awesome.min.css" rel="stylesheet">
+<script src="/vendor/jquery-3.8.0.min.js"></script>
+<script src="/vendor/jquery-ui-1.14.2.min.js"></script>
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
@@ -23,6 +23,14 @@
 	var is_dragging_scrubber = false;
 	var g_user_paused = false;
 	var g_retrying = false;
+
+	// A dead connection makes every track fail at once. After this many failures in a row the
+	// player stops and goes back to where it was, instead of skipping through the playlist.
+	var MAX_FAILURES = 3;
+	var g_failures = 0;
+	var g_position = 0;     // seconds into the current track
+	var g_resume = null;    // where to go back to: set at the first failure in a row
+	var g_stopped = false;  // true while stopped by failures
 
 	var PLAYLISTS = {
     	'Omni':   { playlists: ['VIP', 'Mellow', 'Exiled', 'WAP'] },
@@ -162,6 +170,10 @@
 
 	function playTrack (trackid) {
 		g_retrying = false;
+		g_stopped = false;
+		g_position = 0;
+		$('audio').off ('loadedmetadata');
+		$('#status').hide ();
 		var track = g_playlist[trackid];
 
 		$('#tracks-table .selected').removeClass ('selected');
@@ -195,6 +207,43 @@
 		}, 1000);
 	}
 
+	function onTrackFailed () {
+		if (g_failures == 0)
+			g_resume = { previous: g_previous.slice (), idx: g_previous_idx, position: g_position };
+		g_failures += 1;
+
+		var was_paused = g_user_paused;
+		if (navigator.onLine && !was_paused && g_failures < MAX_FAILURES) {
+			playNextTrack ();
+			return;
+		}
+
+		// Back to the track that failed first, stopped.
+		var resume = g_resume;
+		g_previous = resume.previous;
+		g_previous_idx = resume.idx;
+		playTrack (g_previous[g_previous_idx]);
+		g_stopped = true;
+		g_user_paused = was_paused;
+		$('audio').removeAttr ('src');
+		$('audio')[0].load ();
+		$('#btn-play i').removeClass ('fa-pause').addClass ('fa-play');
+		$('#status').text ('Connection lost. Press play to try again.').show ();
+	}
+
+	// Start again from where the failures began.
+	function resumeAfterFailures () {
+		var position = g_resume.position;
+		g_failures = 0;
+		playTrack (g_previous[g_previous_idx]);
+		g_position = position;
+		if (position > 0) {
+			$('audio').one ('loadedmetadata', function () {
+				this.currentTime = position;
+			});
+		}
+	}
+
 	function loadNewPlaylist (playlist, track) {
 		var config = PLAYLISTS[playlist];
 		var selected_track = track;
@@ -207,6 +256,10 @@
 		g_previous = [];
 		g_previous_idx = 0;
 		g_playlist = null;
+		g_failures = 0;
+		g_stopped = false;
+		$('audio').off ('loadedmetadata');
+		$('#status').hide ();
 
 		function onPlaylistReady () {
 			// Build HTML table for track listing
@@ -220,6 +273,7 @@
 				row.appendTo ('#tracks-table');
 				(function (i) {
 					row.click (function () {
+						g_failures = 0;
 						playTrack (i);
 					});
 				}) (i);
@@ -268,6 +322,8 @@
 
 		var ajaxOptions = {
 			url: config.url,
+			// Always set: without it jQuery goes by the content type the server sends
+			dataType: config.format === 'json' ? 'json' : 'xml',
 			success: function (data) {
 				g_playlist = config.format === 'json'
 					? parsePlaylistJSON (data, config)
@@ -276,13 +332,15 @@
 			}
 		};
 
-		if (config.format === 'json') ajaxOptions.dataType = 'json';
-
 		$.ajax (ajaxOptions);
 	};
 
 	function playpause () {
 		var audioEl = $('audio')[0];
+		if (g_stopped) {
+			resumeAfterFailures ();
+			return;
+		}
 		if (audioEl.paused) {
 			g_user_paused = false;
 			audioEl.play().catch(function(err) {
@@ -330,10 +388,21 @@
 			$('#btn-play i').addClass ('fa-pause');
 			});
 
+		$('audio').on ('playing', function () {
+			g_failures = 0;
+		});
+
+		$(window).on ('online', function () {
+			if (g_stopped && !g_user_paused)
+				resumeAfterFailures ();
+		});
+
 		$('audio').on ('error', function () {
+			if (g_stopped)
+				return;
 			var trackid = g_previous[g_previous_idx];
 			var track = g_playlist ? g_playlist[trackid] : null;
-			if (!g_retrying && track && track.fallback) {
+			if (!g_retrying && navigator.onLine && track && track.fallback) {
 				g_retrying = true;
 				$('audio').attr ('src', track.fallback);
 				$('audio')[0].play().catch(function(err) {
@@ -341,13 +410,14 @@
 				});
 			} else {
 				g_retrying = false;
-				playNextTrack ();
+				onTrackFailed ();
 			}
 		});
 
 		$('audio').on ('timeupdate', function () {
 			if (isNaN (this.duration))
 				return;
+			g_position = this.currentTime;
 			if (!is_dragging_scrubber)
 				$('#scrubber-progress').css('width', (this.currentTime / this.duration) * 100+'%');
 			$('#time-current').text (formatTimecode (this.currentTime));
@@ -384,7 +454,7 @@
 		});
 
 		document.addEventListener('visibilitychange', function () {
-			if (!document.hidden && !g_user_paused) {
+			if (!document.hidden && !g_user_paused && !g_stopped) {
 				var audioEl = $('audio')[0];
 				if (audioEl.paused && audioEl.src) {
 					audioEl.play().catch(function() {});
@@ -402,10 +472,12 @@
 		});
 
 		$('#btn-next').click (function () {
+			g_failures = 0;
 			playNextTrack (true);
 		});
 
 		$('#btn-previous').click (function () {
+			g_failures = 0;
 			playPreviousTrack ();
 		});
 
@@ -632,6 +704,18 @@
 		text-decoration: none;
 	}
 
+	#status {
+		display: none;
+		position: fixed;
+		bottom: 0;
+		left: 0;
+		background-color: #000;
+		color: #FF9148;
+		padding: 5px;
+		font-family: Helvetica, Arial, sans-serif;
+		font-size: 9pt;
+	}
+
 	#time-current, #time-remaining {
 		width: 60px;
 	}
@@ -748,6 +832,8 @@
 	</div>
 	
 	<audio></audio>
+
+	<div id='status' role='status'></div>
 
 	<div id='tracks-table'></div>
 
