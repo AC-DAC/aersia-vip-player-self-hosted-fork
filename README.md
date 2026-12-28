@@ -44,8 +44,9 @@ Browser → Cloudflare (TLS proxy) → Cloudflare Tunnel → Nginx on Pi → ind
 - **Previous button behaviour** — in shuffle mode, Previous restarts the current track from the beginning. In sequential mode, Previous navigates to the prior track in the playlist.
 - **Persistent state** — the shuffle setting and each playlist's last played track are stored. Switching playlists goes back to the last track in each, from its start.
 - **Source fallback** — Source playlist tracks attempt to stream from `mu/source/` first. On failure, the player automatically retries from `mu/` before skipping to the next track.
+- **Dropped connection** — a single broken track is skipped, but after 3 failures in a row (or at once when the device is offline) the player stops, goes back to the track that failed first and says so. Play, or the connection coming back, carries on from the same place.
 - **Omni playlist** — merges VIP, Mellow, Exiled and WAP into a single A-Z sorted playlist. Fetches all four rosters in parallel; one that fails to load is left out instead of breaking the rest.
-- **Privacy** — `robots.txt` + `noindex` meta tag. No inbound links. Not discoverable via search engines.
+- **Privacy** — `robots.txt` + `noindex` meta tag, so search engines don't list it. The page loads its libraries (jQuery, jQuery UI, Font Awesome) from its own `vendor/` folder; only the music and the WAP list come from outside.
 - **Live playlist** — roster JSON files served from a local Pi proxy (`/roster/`), refreshed weekly via cron from `vipvgm.net`. WAP still uses XML from the original Aersia CDN. No local music storage required.
 
 ---
@@ -80,13 +81,12 @@ The previous dynamic DNS approach (`update-cloudflare-dns.sh` + cron) was retire
 
 ## Access & Privacy
 
-The live instance is privately hosted. The site is intentionally undiscoverable via:
+The live instance is privately hosted and its address isn't published here, but it has no login: anyone who has the address can open it. It is kept out of search engines and the origin is hidden by:
 - `robots.txt` disallowing all crawlers
 - `noindex, nofollow` meta tag
-- No public inbound links
 - Cloudflare proxy hiding the origin IP
 
-**Note on Cloudflare Access:** Zero Trust access control (email PIN gate) was evaluated but not implemented. Cloudflare Access would block requests before the browser can authenticate, incompatible with how the player fetches roster files. Deprioritised in favour of obscurity-based privacy controls.
+**Note on Cloudflare Access:** Zero Trust access control (email PIN gate) was evaluated but not implemented. Cloudflare Access would block requests before the browser can authenticate, incompatible with how the player fetches roster files. The player holds no personal data, so it stays without a login.
 
 **Note on PWA:** A PWA manifest and service worker were implemented and tested. Background audio playback on locked screens proved unreliable across Android (including GrapheneOS) and iOS due to OS-level power management killing the browser process. Since a broken PWA is worse than no PWA, it was removed. A native companion app, [Aersia VIPVGM Player — Android](https://github.com/AC-DAC/aersia-vip-player-android), covers background playback and lock screen controls instead.
 
@@ -97,8 +97,9 @@ The live instance is privately hosted. The site is intentionally undiscoverable 
 Copy updated files to the Pi:
 
 ```bash
+scp -r ./vendor pi:/var/www/aersia/      # first: index.html needs it
 scp ./index.html pi:/var/www/aersia/
-ssh pi 'sudo chown alex:www-data /var/www/aersia/index.html'
+ssh pi 'sudo chown -R alex:www-data /var/www/aersia/index.html /var/www/aersia/vendor'
 ```
 
 Nginx config at `/etc/nginx/sites-available/aersia` — HTTP redirects to HTTPS, SSL served from Let's Encrypt certificates.
