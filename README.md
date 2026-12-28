@@ -41,10 +41,11 @@ Browser → Cloudflare (TLS proxy) → Cloudflare Tunnel → Nginx on Pi → ind
 ## Features
 
 - **Sequential mode** — play tracks in playlist order rather than random. Toggle via the shuffle button in the control bar (`fa-random` = shuffle, `fa-list-ol` = sequential). Pressing Next always advances from the currently playing track, regardless of whether it was reached via the next button or by clicking directly.
-- **Previous button behaviour** — in shuffle mode, Previous restarts the current track from the beginning. In sequential mode, Previous navigates to the prior track in the playlist.
+- **Previous button behaviour** — in shuffle mode, Previous restarts the current track from the beginning. In sequential mode, Previous plays the track before it in the playlist (from the first, the last).
 - **Persistent state** — the shuffle setting and each playlist's last played track are stored. Switching playlists goes back to the last track in each, from its start.
 - **Source fallback** — Source playlist tracks attempt to stream from `mu/source/` first. On failure, the player automatically retries from `mu/` before skipping to the next track.
 - **Dropped connection** — a single broken track is skipped, but after 3 failures in a row (or at once when the device is offline) the player stops, goes back to the track that failed first and says so. Play, or the connection coming back, carries on from the same place.
+- **Playlist that won't load** — a message says so, instead of an empty page. A slow playlist can't land on top of one chosen after it.
 - **Omni playlist** — merges VIP, Mellow, Exiled and WAP into a single A-Z sorted playlist. Fetches all four rosters in parallel; one that fails to load is left out instead of breaking the rest.
 - **Privacy** — `robots.txt` + `noindex` meta tag, so search engines don't list it. The page loads its libraries (jQuery, jQuery UI, Font Awesome) from its own `vendor/` folder; only the music and the WAP list come from outside.
 - **Live playlist** — roster JSON files served from a local Pi proxy (`/roster/`), refreshed weekly via cron from `vipvgm.net`. WAP still uses XML from the original Aersia CDN. No local music storage required.
@@ -61,9 +62,8 @@ State is stored in `localStorage` with the following keys:
 | `shuffle` | boolean string | Playback mode |
 | `volume` | number | Volume level |
 | `last_track_<playlist>` | string | Track ID string per playlist — restores UI highlight and scroll position |
-| `last_track_idx_<playlist>` | integer | Track array index per playlist |
 
-**Priority chain on load:** default → localStorage → URL hash (each overrides the previous).
+**Priority chain on load:** default → localStorage → URL hash (each overrides the previous). In shuffle mode the stored track is not used: without a hash, a visit starts on a random one.
 
 **Per-playlist position:** each playlist stores its last position independently. Switching playlists restores where you left off in the target playlist rather than starting from the top.
 

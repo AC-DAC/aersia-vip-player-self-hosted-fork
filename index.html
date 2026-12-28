@@ -31,6 +31,7 @@
 	var g_position = 0;     // seconds into the current track
 	var g_resume = null;    // where to go back to: set at the first failure in a row
 	var g_stopped = false;  // true while stopped by failures
+	var g_request = 0;      // counts playlist loads, so a slow one can't land on top of a later one
 
 	var PLAYLISTS = {
     	'Omni':   { playlists: ['VIP', 'Mellow', 'Exiled', 'WAP'] },
@@ -132,12 +133,8 @@
 			return;
 		}
 
-		if (g_previous_idx <= 0)
-			g_previous_idx = 0;
-		else
-			g_previous_idx -= 1;
-
-		playTrack (g_previous[g_previous_idx]);
+		var current = g_previous[g_previous_idx];
+		playTrack ((current - 1 + g_playlist.length) % g_playlist.length);
 	}
 
 	function playNextTrack () {
@@ -181,9 +178,9 @@
 		trackelem.addClass ('selected');
 
 		var pl = $('#select-playlist').val ();
-		window.location.hash = createTrackId (track);
+		// Replaced, not set: otherwise every track adds a step to the browser's Back button
+		history.replaceState (null, '', '#' + createTrackId (track));
 		localStorage['last_track_' + pl] = createTrackId (track);
-		localStorage['last_track_idx_' + pl] = trackid;
 		$('audio').attr ('src', track.location);
 		g_user_paused = false;
 		var audioEl = $('audio')[0];
@@ -247,6 +244,7 @@
 	function loadNewPlaylist (playlist, track) {
 		var config = PLAYLISTS[playlist];
 		var selected_track = track;
+		var request = ++g_request;
 
 		localStorage['playlist'] = playlist;
 		$('#select-playlist').val (playlist);
@@ -261,7 +259,15 @@
 		$('audio').off ('loadedmetadata');
 		$('#status').hide ();
 
-		function onPlaylistReady () {
+		function onPlaylistReady (tracks) {
+			if (request !== g_request)
+				return;
+			if (tracks.length == 0) {
+				$('#status').text ("Couldn't load this playlist. Choose another, or reload the page to try again.").show ();
+				return;
+			}
+			g_playlist = tracks;
+
 			// Build HTML table for track listing
 			for (var i = 0; i < g_playlist.length; ++i) {
 				var t = g_playlist[i];
@@ -302,7 +308,7 @@
 			});
 			$.when.apply ($, requests).then (function () {
 				var results = Array.prototype.slice.call (arguments);
-				g_playlist = [].concat.apply ([], results
+				var tracks = [].concat.apply ([], results
 					.filter (function (r) { return r !== null; })
 					.map (function (r) {
 						var c = PLAYLISTS[r.name];
@@ -311,11 +317,11 @@
 							: parsePlaylist (r.data);
 					}));
 
-				g_playlist.sort (function (a, b) {
+				tracks.sort (function (a, b) {
 					return (a.creator + ' ' + a.title).localeCompare (b.creator + ' ' + b.title);
 				});
 
-				onPlaylistReady ();
+				onPlaylistReady (tracks);
 			});
 			return;
 		}
@@ -325,11 +331,11 @@
 			// Always set: without it jQuery goes by the content type the server sends
 			dataType: config.format === 'json' ? 'json' : 'xml',
 			success: function (data) {
-				g_playlist = config.format === 'json'
+				onPlaylistReady (config.format === 'json'
 					? parsePlaylistJSON (data, config)
-					: parsePlaylist (data);
-				onPlaylistReady ();
-			}
+					: parsePlaylist (data));
+			},
+			error: function () { onPlaylistReady ([]); }
 		};
 
 		$.ajax (ajaxOptions);
