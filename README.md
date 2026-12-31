@@ -98,7 +98,8 @@ Copy updated files to the Pi:
 
 ```bash
 scp -r ./vendor pi:/var/www/aersia/      # first: index.html needs it
-scp ./index.html pi:/var/www/aersia/
+scp ./index.html ./robots.txt ./apple-touch-icon.png ./favicon/*.png ./favicon/favicon.ico pi:/var/www/aersia/
+scp ./deploy/update-aersia-roster.sh pi:  # runs weekly: 0 3 * * 1 ~/update-aersia-roster.sh
 ssh pi 'sudo chown -R alex:www-data /var/www/aersia/index.html /var/www/aersia/vendor'
 ```
 
@@ -119,7 +120,7 @@ Nginx config at `/etc/nginx/sites-available/aersia` — HTTP redirects to HTTPS,
 
 **Why a local proxy?** `vipvgm.net` does not include `Access-Control-Allow-Origin` headers on its JSON roster files, blocking cross-origin requests from the browser. Audio files are served with permissive CORS headers and stream directly from `vipvgm.net/mu/`. The local proxy only applies to the small roster metadata files, not the audio itself.
 
-**Roster refresh:** `update-aersia-roster.sh` runs weekly via cron and re-fetches the three JSON files to `/var/www/aersia/roster/`. Each download is checked first (no HTTP error, valid JSON, has tracks) and only then swapped in, so any failure keeps the last known good copy. Results go to the systemd journal.
+**Roster refresh:** `deploy/update-aersia-roster.sh` runs weekly via cron and re-fetches the three JSON files to `/var/www/aersia/roster/`. Each download is checked first (no HTTP error, valid JSON, has tracks) and only then swapped in, so any failure keeps the last known good copy. Results go to the systemd journal.
 
 **Source playlist:** VIP contains arranged/remixed versions of tracks. Source contains the original unremixed versions of the same tracks. It lists only the VIP tracks that have one (683 of 2,721 in December 2026). Source tracks attempt `mu/source/` first and fall back to `mu/` automatically — no tracks are skipped due to CDN path inconsistency.
 
@@ -135,4 +136,4 @@ Nginx config at `/etc/nginx/sites-available/aersia` — HTTP redirects to HTTPS,
 
 ## License
 
-MIT — see upstream repository.
+MIT, as upstream (`LICENSE`).
