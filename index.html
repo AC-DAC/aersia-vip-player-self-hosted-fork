@@ -464,35 +464,34 @@
 			$('#time-remaining').text (formatTimecode (this.duration - this.currentTime));
 		});
 
-		$('#time-bar').on('mousedown', function(e) {
-			if (e.which == 1) {
-				is_dragging_scrubber = true;
-				var sc_w = $('#scrubber-track').outerWidth();
-				var at = function (x) { return Math.min (100, Math.max (0, ((x - $('#scrubber-track').offset().left) / sc_w) * 100)); };
-				var p = at (e.pageX);
-				$('#scrubber-progress').css('width', p+'%');
-				scrubp = p;
-				$(document).on('mousemove.scrubber-track', function(e) {
-					sc_w = $('#scrubber-track').outerWidth();
-					p = at (e.pageX);
-					$('#scrubber-progress').css('width', p+'%');
-					scrubp = p;
-				});
-			}
-		});
+		// Pointer events, so a finger can drag it as well as the mouse
+		function scrubTo (e) {
+			var line = $('#scrubber-track')[0].getBoundingClientRect ();
+			scrubp = Math.min (100, Math.max (0, (e.clientX - line.left) / line.width * 100));
+			$('#scrubber-progress').css ('width', scrubp + '%');
+		}
 
-		$(document).on('mouseup.scrubber-track', function(e) {
-			if (is_dragging_scrubber) {
-				// First: a track that hasn't loaded has no length, and stopping there left the bar
-				// following the mouse, so the next click anywhere jumped.
-				is_dragging_scrubber = false;
-				$(this).off('mousemove.scrubber-track');
-				var audioEl = $('audio').get(0);
-				if (isFinite (audioEl.duration))
-					audioEl.currentTime = (scrubp / 100) * audioEl.duration;
-				else
-					$('#scrubber-progress').css('width', 0);
-			}
+		$('#time-bar').on ('pointerdown', function (e) {
+			if (e.button !== 0)
+				return;
+			is_dragging_scrubber = true;
+			this.setPointerCapture (e.originalEvent.pointerId);
+			scrubTo (e);
+		}).on ('pointermove', function (e) {
+			if (is_dragging_scrubber)
+				scrubTo (e);
+		}).on ('pointerup', function () {
+			if (!is_dragging_scrubber)
+				return;
+			is_dragging_scrubber = false;
+			var audioEl = $('audio')[0];
+			// A track that hasn't loaded has no length
+			if (isFinite (audioEl.duration))
+				audioEl.currentTime = (scrubp / 100) * audioEl.duration;
+			else
+				$('#scrubber-progress').css ('width', 0);
+		}).on ('pointercancel', function () {
+			is_dragging_scrubber = false;	// taken over by the system: stay where the track is
 		});
 
 		$('audio').on ('ended', function () {
@@ -849,26 +848,77 @@
 		bottom: 0;
 		margin: auto;
 	}
-	@media(max-device-width: 700px) {    
+	/* Fingers, and narrow windows: two rows, the buttons above and the time below. A phone held
+	   sideways is wide, so its width alone doesn't tell. */
+	@media (max-width: 700px), (pointer: coarse) {
 		.control-bar {
-			height: 70px;	
+			height: 86px;
 		}
-		.control-buttons {
+		.control-buttons, .control-buttons tbody {
+			display: block;
+			height: 50px;
+		}
+		.control-buttons tr {
+			display: flex;
+			gap: 1px;
 			height: 50px;
 		}
 		.control-button {
-			width: 30px;
+			flex: 1;
+			font-size: 12pt;
+		}
+		.control-playlist {
+			flex: none;
+			width: 88px;
+		}
+		.control-playlist select {
+			width: 100%;
+			height: 100%;
+			font-size: 11pt;
+		}
+		#time-current, #time-remaining, #time-bar {
+			position: absolute;
+			bottom: 0;
+			height: 35px;
+		}
+		#time-current, #time-remaining {
+			width: 56px;
+			line-height: 35px;
+			font-size: 9pt;
+		}
+		#time-current {
+			left: 0;
+		}
+		#time-remaining {
+			right: 0;
 		}
 		#time-bar {
-			position: absolute;
-			bottom: 10px;
-			left: 0;
-			width: 100%;
-		}	
+			left: 56px;
+			right: 56px;
+			display: flex;
+			align-items: center;
+			touch-action: none;
+		}
+		#scrubber {
+			width: 12px;
+			height: 18px;
+			right: -6px;
+			transform: translateY(-37%);
+		}
+		#volume-slider {
+			top: 51px;
+			height: 130px;
+			width: 24px;
+			touch-action: none;
+		}
+		.ui-slider-range-min {
+			width: 20px;
+		}
 		#tracks-table {
-			margin-top: 70px;
+			margin-top: 86px;
 		}
 		#tracks-table div {
+			padding: 10px 8px;
 			font-size: 11pt;
 		}
 	}
