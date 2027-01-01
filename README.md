@@ -101,7 +101,7 @@ Copy updated files to the Pi:
 scp -r ./vendor pi:/var/www/aersia/      # first: index.html needs it
 scp ./index.html ./robots.txt ./apple-touch-icon.png ./favicon/*.png ./favicon/favicon.ico pi:/var/www/aersia/
 scp ./deploy/update-aersia-roster.sh pi:  # runs weekly: 0 3 * * 1 ~/update-aersia-roster.sh
-ssh pi 'sudo chown -R alex:www-data /var/www/aersia/index.html /var/www/aersia/vendor'
+ssh pi 'sudo chown -R alex:www-data /var/www/aersia/index.html /var/www/aersia/robots.txt /var/www/aersia/vendor'
 ```
 
 Nginx config at `/etc/nginx/sites-available/aersia` — HTTP redirects to HTTPS, SSL served from Let's Encrypt certificates.
