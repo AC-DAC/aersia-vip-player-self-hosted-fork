@@ -44,6 +44,7 @@ Browser → Cloudflare (TLS proxy) → Cloudflare Tunnel → Nginx on Pi → ind
 - **Previous button behaviour** — in shuffle mode, Previous restarts the current track from the beginning. In sequential mode, Previous plays the track before it in the playlist (from the first, the last).
 - **Persistent state** — the shuffle setting and each playlist's last played track are stored. Switching playlists goes back to the last track in each, from its start.
 - **Touch screens** — phones, held either way, and tablets get large buttons, and a seek bar a finger can drag.
+- **Keyboard and screen readers** — Tab reaches every control. The track list is one stop: arrows, Page Up/Down, Home and End move through it, Enter or Space plays. On the seek bar, arrows move 5 seconds and Page Up/Down 30. Space plays and pauses everywhere else.
 - **Source fallback** — Source playlist tracks attempt to stream from `mu/source/` first. On failure, the player automatically retries from `mu/` before skipping to the next track.
 - **Dropped connection** — a single broken track is skipped, but after 3 failures in a row (or at once when the device is offline) the player stops, goes back to the track that failed first and says so. Play, or the connection coming back, carries on from the same place.
 - **Playlist that won't load** — a message says so, instead of an empty page. A slow playlist can't land on top of one chosen after it.
